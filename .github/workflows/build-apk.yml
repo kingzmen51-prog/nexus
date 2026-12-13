@@ -1,0 +1,87 @@
+name: Build NEXUS APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Create Capacitor project
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          cat > package.json <<'JSON'
+          {
+            "name": "nexus",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/android": "^6.2.0",
+              "@capacitor/cli": "^6.2.0",
+              "@capacitor/core": "^6.2.0"
+            }
+          }
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.nexus.app",
+            "appName": "NEXUS",
+            "webDir": "www",
+            "android": { "allowMixedContent": true }
+          }
+          JSON
+          npm install
+          npx cap add android
+
+      - name: Make app icons from icon.jpg
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          src = Image.open('icon.jpg').convert('RGB')
+          w, h = src.size
+          s = min(w, h)
+          src = src.crop(((w-s)//2, (h-s)//2, (w-s)//2+s, (h-s)//2+s))
+          base = 'android/app/src/main/res'
+          dens = {'mdpi':1, 'hdpi':1.5, 'xhdpi':2, 'xxhdpi':3, 'xxxhdpi':4}
+          for d, m in dens.items():
+              o = f'{base}/mipmap-{d}'
+              os.makedirs(o, exist_ok=True)
+              L = int(48*m); F = int(108*m)
+              sq = src.resize((L, L), Image.LANCZOS)
+              mk = Image.new('L', (L*4, L*4), 0)
+              ImageDraw.Draw(mk).rounded_rectangle((0, 0, L*4-1, L*4-1), radius=L*4//6, fill=255)
+              a = sq.convert('RGBA'); a.putalpha(mk.resize((L, L), Image.LANCZOS)); a.save(f'{o}/ic_launcher.png')
+              cm = Image.new('L', (L*4, L*4), 0)
+              ImageDraw.Draw(cm).ellipse((0, 0, L*4-1, L*4-1), fill=255)
+              r = sq.convert('RGBA'); r.putalpha(cm.resize((L, L), Image.LANCZOS)); r.save(f'{o}/ic_launcher_round.png')
+              src.resize((F, F), Image.LANCZOS).save(f'{o}/ic_launcher_foreground.png')
+          PY
+
+      - name: Sync and build debug APK
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
