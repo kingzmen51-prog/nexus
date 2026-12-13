@@ -91,7 +91,12 @@ jobs:
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && break
+            if [ "$i" = "3" ]; then echo "Build failed 3 times"; exit 1; fi
+            echo "Attempt $i failed, waiting 45s and retrying..."
+            sleep 45
+          done
 
       - name: Show built APK
         run: ls -la android/app/build/outputs/apk/debug/
