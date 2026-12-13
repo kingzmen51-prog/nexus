@@ -51,6 +51,11 @@ jobs:
           npm install
           npx cap add android
 
+      - name: Fix file picker for Android
+        run: |
+          sed -i 's/accept="\.glb,\.gltf,\.obj,\.mtl,image\/\*"/accept="*\/*"/' www/index.html
+          grep -c 'id="fi" multiple accept="\*/\*"' www/index.html || true
+
       - name: Make app icons
         run: |
           ICON=$(ls icon.* *.jpg *.jpeg *.png 2>/dev/null | head -n1)
