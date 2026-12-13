@@ -22,8 +22,12 @@ jobs:
 
       - name: Create Capacitor project
         run: |
+          echo "Files in repo root:"; ls -la
+          HTML=$(ls *.html 2>/dev/null | head -n1)
+          if [ -z "$HTML" ]; then echo "ERROR: no .html file found in the repo root. Upload index.html."; exit 1; fi
+          echo "Using $HTML"
           mkdir -p www
-          cp index.html www/index.html
+          cp "$HTML" www/index.html
           cat > package.json <<'JSON'
           {
             "name": "nexus",
@@ -47,13 +51,17 @@ jobs:
           npm install
           npx cap add android
 
-      - name: Make app icons from icon.jpg
+      - name: Make app icons
         run: |
+          ICON=$(ls icon.* *.jpg *.jpeg *.png 2>/dev/null | head -n1)
+          if [ -z "$ICON" ]; then echo "ERROR: no icon image found in the repo root. Upload icon.jpg."; exit 1; fi
+          echo "Using $ICON"
+          export ICON
           pip install pillow
           python3 - <<'PY'
           from PIL import Image, ImageDraw
           import os
-          src = Image.open('icon.jpg').convert('RGB')
+          src = Image.open(os.environ['ICON']).convert('RGB')
           w, h = src.size
           s = min(w, h)
           src = src.crop(((w-s)//2, (h-s)//2, (w-s)//2+s, (h-s)//2+s))
